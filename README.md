@@ -31,7 +31,8 @@ TaskFlow is designed for personal and school planning, not workplace project man
 - Set a task title, an explicit overall goal, and optional context.
 - Add and edit colored chunks, each with an intended outcome.
 - Add steps using the five core types or choose an optional Quick idea.
-- Edit step titles, notes, and time estimates; check off completed steps.
+- Edit step titles, notes, optional spaces or locations, and time estimates; text fields grow to fit and long titles wrap automatically.
+- Celebrate when a chunk or the full task is completed.
 - End a chunk with a checkable Finish / End step.
 - Track completed pieces per chunk and completed chunks for the whole flow.
 - Browse example plans and copy one into personal flows.
@@ -78,7 +79,7 @@ There is not currently a separate automated unit-test suite.
 2. Write an overall goal in the highlighted goal area.
 3. Add or rename chunks to divide the task into parts. Describe what each chunk should accomplish.
 4. In a chunk, add steps and choose a type. Use Quick ideas when you want a ready-made starting point.
-5. Edit the suggested titles, notes, and time estimates to fit the task.
+5. Edit the suggested titles, notes, optional spaces or locations, and time estimates to fit the task. Text fields grow as you type, and the highlighted time control can be changed for each timed step.
 6. Check off steps as they are completed. Add a Finish / End step when the chunk has a clear stopping point.
 7. Follow progress on the chunk tracker and the overall flow tracker. Update the plan whenever it needs to change.
 

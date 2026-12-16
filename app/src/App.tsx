@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type TextareaHTMLAttributes } from 'react'
 import {
   CATEGORY_LABELS,
   STEP_LABELS,
@@ -26,6 +26,38 @@ import './App.css'
 const STORAGE_KEY = 'taskflow-flows-v2'
 
 type Page = 'flows' | 'examples' | 'editor'
+
+function AutoResizeTextarea({ value, ...props }: { value: string } & Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'rows' | 'value'>) {
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
+
+  useLayoutEffect(() => {
+    const textarea = textareaRef.current
+    if (!textarea) return
+    textarea.style.height = 'auto'
+    textarea.style.height = `${textarea.scrollHeight}px`
+  }, [value])
+
+  return <textarea {...props} ref={textareaRef} value={value} rows={1} />
+}
+
+function ConfettiCelebration() {
+  const colors = ['#25b6a2', '#7669bd', '#ffe342', '#fe7070', '#2dbcf7', '#66dc17']
+
+  return (
+    <div className="confetti-celebration" aria-hidden="true">
+      {Array.from({ length: 48 }, (_, index) => (
+        <span
+          key={index}
+          style={{
+            left: `${(index * 47) % 100}%`,
+            backgroundColor: colors[index % colors.length],
+            animationDelay: `${(index % 12) * 35}ms`,
+          }}
+        />
+      ))}
+    </div>
+  )
+}
 
 function readFlows(): { flows: Taskflow[]; message: string } {
   try {
@@ -211,6 +243,7 @@ function App() {
   const [activeFlowId, setActiveFlowId] = useState<string | null>(null)
   const [tutorialStep, setTutorialStep] = useState<number | null>(null)
   const [quickIdeasChunkId, setQuickIdeasChunkId] = useState<string | null>(null)
+  const [celebrationId, setCelebrationId] = useState(0)
   const activeFlow = flows.find((flow) => flow.id === activeFlowId)
   const activeProgress = activeFlow ? getFlowProgress(activeFlow) : { completed: 0, total: 0, percent: 0 }
   const closeTutorial = useCallback(() => setTutorialStep(null), [])
@@ -244,6 +277,29 @@ function App() {
       ...chunk,
       steps: chunk.steps.map((step) => (step.id === stepId ? updater(step) : step)),
     }))
+  }
+
+  const updateStepCompletion = (chunkId: string, stepId: string, done: boolean) => {
+    if (!activeFlow) return
+    const nextFlow = {
+      ...activeFlow,
+      blocks: activeFlow.blocks.map((chunk) =>
+        chunk.id === chunkId
+          ? {
+              ...chunk,
+              steps: chunk.steps.map((step) => (step.id === stepId ? { ...step, done } : step)),
+            }
+          : chunk,
+      ),
+    }
+    const previousChunk = activeFlow.blocks.find((chunk) => chunk.id === chunkId)
+    const nextChunk = nextFlow.blocks.find((chunk) => chunk.id === chunkId)
+    if (!previousChunk || !nextChunk) return
+    const completedChunk = !getChunkProgress(previousChunk).isComplete && getChunkProgress(nextChunk).isComplete
+    const completedTask = !getFlowProgress(activeFlow).isComplete && getFlowProgress(nextFlow).isComplete
+
+    saveFlows(flows.map((flow) => (flow.id === activeFlow.id ? nextFlow : flow)))
+    if (done && (completedChunk || completedTask)) setCelebrationId((current) => current + 1)
   }
 
   const startFlow = (flow: Taskflow) => {
@@ -421,7 +477,7 @@ function App() {
 
             <div className="editor-heading">
               <span className="task-field-label">YOUR TASK</span>
-              <input
+              <AutoResizeTextarea
                 className="flow-title-input"
                 aria-label="Task name"
                 value={activeFlow.title}
@@ -434,25 +490,23 @@ function App() {
                   <label htmlFor="flow-goal">What’s the overall goal?</label>
                   <span>What do you want to get done, learn, or feel ready for?</span>
                 </div>
-                <textarea
+                <AutoResizeTextarea
                   id="flow-goal"
                   className="overall-goal-input"
                   aria-label="Overall goal"
                   value={activeFlow.goal}
                   onChange={(event) => updateFlow((flow) => ({ ...flow, goal: event.target.value }))}
                   placeholder="For example: Understand this math unit and feel ready for Friday’s quiz."
-                  rows={2}
                 />
               </div>
               <label className="context-label" htmlFor="flow-description">EXTRA CONTEXT <span>(OPTIONAL)</span></label>
-              <textarea
+              <AutoResizeTextarea
                 id="flow-description"
                 className="flow-description-input"
                 aria-label="Extra context"
                 value={activeFlow.description}
                 onChange={(event) => updateFlow((flow) => ({ ...flow, description: event.target.value }))}
                 placeholder="Add a little background, deadline, or helpful detail."
-                rows={2}
               />
             </div>
 
@@ -483,7 +537,7 @@ function App() {
                           <div className="chunk-title-group">
                             <span className="chunk-label">TASK CHUNK</span>
                             <label className="sr-only" htmlFor={`chunk-title-${chunk.id}`}>Chunk title</label>
-                            <input
+                            <AutoResizeTextarea
                               id={`chunk-title-${chunk.id}`}
                               className="chunk-title-input"
                               value={chunk.title}
@@ -496,12 +550,11 @@ function App() {
                         <div className="chunk-outcome">
                           <span>WHEN THIS IS DONE...</span>
                           <label className="sr-only" htmlFor={`chunk-outcome-${chunk.id}`}>Chunk outcome</label>
-                          <textarea
+                          <AutoResizeTextarea
                             id={`chunk-outcome-${chunk.id}`}
                             value={chunk.outcome}
                             onChange={(event) => updateChunk(chunk.id, (current) => ({ ...current, outcome: event.target.value }))}
                             placeholder="What will you have finished or figured out?"
-                            rows={1}
                           />
                         </div>
                         <div className="chunk-progress">
@@ -534,7 +587,7 @@ function App() {
                                 </select>
                                 <div className="step-content">
                                   <label className="sr-only" htmlFor={`step-title-${step.id}`}>Step title</label>
-                                  <input
+                                  <AutoResizeTextarea
                                     id={`step-title-${step.id}`}
                                     className="step-title"
                                     value={step.title}
@@ -542,23 +595,31 @@ function App() {
                                     placeholder={step.type === 'finish' ? 'Wrap up this chunk' : 'What is the next small thing?'}
                                   />
                                   <label className="sr-only" htmlFor={`step-details-${step.id}`}>Step note</label>
-                                  <textarea
+                                  <AutoResizeTextarea
                                     id={`step-details-${step.id}`}
                                     className="step-details"
                                     value={step.details}
                                     onChange={(event) => updateStep(chunk.id, step.id, (current) => ({ ...current, details: event.target.value }))}
                                     placeholder="Add a note, link, or reminder..."
-                                    rows={1}
+                                  />
+                                  <label className="sr-only" htmlFor={`step-location-${step.id}`}>Space or location (optional)</label>
+                                  <input
+                                    id={`step-location-${step.id}`}
+                                    className="step-location"
+                                    value={step.location ?? ''}
+                                    onChange={(event) => updateStep(chunk.id, step.id, (current) => ({ ...current, location: event.target.value }))}
+                                    placeholder="Where will you do this? (optional)"
                                   />
                                 </div>
                                 {step.type !== 'start' && step.type !== 'finish' && (
                                   <label className="duration-input">
+                                    <span className="duration-label">TIME</span>
                                     <input
                                       type="number"
                                       min="1"
                                       max="480"
                                       value={step.minutes}
-                                      aria-label="Estimated minutes"
+                                      aria-label={`Minutes set aside for ${step.title || STEP_LABELS[step.type]}`}
                                       onChange={(event) => updateStep(chunk.id, step.id, (current) => ({ ...current, minutes: Math.max(1, Number(event.target.value) || 1) }))}
                                     />
                                     <span>min</span>
@@ -569,7 +630,7 @@ function App() {
                                     <input
                                       type="checkbox"
                                       checked={step.done}
-                                      onChange={(event) => updateStep(chunk.id, step.id, (current) => ({ ...current, done: event.target.checked }))}
+                                      onChange={(event) => updateStepCompletion(chunk.id, step.id, event.target.checked)}
                                       aria-label={`Mark ${step.title || STEP_LABELS[step.type]} complete`}
                                     />
                                     <span />
@@ -648,7 +709,10 @@ function App() {
           onChangeStep={setTutorialStep}
         />
       )}
-      <footer className="app-footer"><span>taskflow</span> made for your real life, one little step at a time <span>✳</span></footer>
+      {celebrationId > 0 && <ConfettiCelebration key={celebrationId} />}
+      <footer className="app-footer">
+        <span><span>✳</span><br></br>taskflow</span> is <a href="https://github.com/Coding-Koala222/TaskFlow">Open-Source on GitHub</a> 
+      </footer>
     </div>
   )
 }

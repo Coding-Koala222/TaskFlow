@@ -8,6 +8,7 @@ export type FlowStep = {
   type: StepType
   title: string
   details: string
+  location?: string
   minutes: number
   done: boolean
 }
@@ -41,7 +42,7 @@ export const STEP_LABELS: Record<StepType, string> = {
   finish: 'Finish / End',
 }
 
-export const STEP_TEMPLATES: Record<StepType, Omit<FlowStep, 'id' | 'done' | 'type'>> = {
+export const STEP_TEMPLATES: Record<StepType, Omit<FlowStep, 'id' | 'done' | 'type' | 'location'>> = {
   start: { title: 'Set up your space', details: 'Gather what you need and clear a little room to begin.', minutes: 0 },
   focus: { title: 'Work on one small piece', details: 'Choose one action you can finish in a short session.', minutes: 15 },
   note: { title: 'Write a quick note', details: 'Capture a thought, reminder, or question for later.', minutes: 5 },
@@ -76,6 +77,7 @@ export const createStep = (type: StepType = 'focus'): FlowStep => ({
   id: createId(),
   type,
   ...STEP_TEMPLATES[type],
+  location: '',
   done: false,
 })
 
@@ -142,6 +144,7 @@ export const getFlowProgress = (flow: Taskflow) => {
     completed,
     total,
     percent: total ? Math.round((completed / total) * 100) : 0,
+    isComplete: total > 0 && completed === total,
   }
 }
 
@@ -169,6 +172,7 @@ export function isTaskflow(value: unknown): value is Taskflow {
             STEP_TYPES.includes(step.type) &&
             typeof step.title === 'string' &&
             typeof step.details === 'string' &&
+            (step.location === undefined || typeof step.location === 'string') &&
             typeof step.minutes === 'number' &&
             typeof step.done === 'boolean',
         ),
@@ -199,7 +203,11 @@ export function normalizeTaskflow(value: unknown): Taskflow | null {
       if (!stepValue || typeof stepValue !== 'object') return stepValue
       const savedStep = stepValue as Record<string, unknown>
       if (typeof savedStep.type !== 'string') return stepValue
-      return { ...savedStep, type: LEGACY_STEP_TYPE_MAP[savedStep.type] ?? savedStep.type }
+      return {
+        ...savedStep,
+        type: LEGACY_STEP_TYPE_MAP[savedStep.type] ?? savedStep.type,
+        location: typeof savedStep.location === 'string' ? savedStep.location : '',
+      }
     })
     return { ...savedBlock, steps }
   })
