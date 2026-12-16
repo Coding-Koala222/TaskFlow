@@ -1,0 +1,30 @@
+{
+  "id": "example-study-for-a-test",
+  "title": "Get ready for a test",
+  "goal": "Feel prepared for the test by reviewing the main topics and practicing the tricky parts.",
+  "description": "A calm, repeatable way to review class material and feel prepared.",
+  "category": "school",
+  "icon": "book",
+  "summary": "Break test prep into short, focused study sessions.",
+  "blocks": [
+    {
+      "id": "study-gather",
+      "title": "Gather what you need",
+      "outcome": "Notes, class materials, and topics are in one place.",
+      "steps": [
+        { "id": "study-start", "type": "start", "title": "Find your class notes", "details": "Bring together your notebook, handouts, and review sheet.", "minutes": 5, "done": false },
+        { "id": "study-list", "type": "focus", "title": "List the topics on the test", "details": "Mark the ones that need the most practice.", "minutes": 10, "done": false }
+      ]
+    },
+    {
+      "id": "study-practice",
+      "title": "Practice a little",
+      "outcome": "You have tried the hardest questions and know what to review next.",
+      "steps": [
+        { "id": "study-questions", "type": "focus", "title": "Try three practice questions", "details": "Start with one topic that feels tricky.", "minutes": 20, "done": false },
+        { "id": "study-break", "type": "break", "title": "Take a screen-free break", "details": "Stretch, get water, and give your brain a moment.", "minutes": 5, "done": false },
+        { "id": "study-end", "type": "finish", "title": "Write down what to review next", "details": "Leave yourself one clear starting point for next time.", "minutes": 0, "done": false }
+      ]
+    }
+  ]
+}

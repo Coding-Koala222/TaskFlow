@@ -1,0 +1,34 @@
+{
+  "_comment": "Documented using Lucid for VS Code: https://marketplace.visualstudio.com/items?itemName=LucidSoftware.lucidforvscode",
+  "schemaVersion": 2,
+  "diagrams": [
+    {
+      "documentId": "b74616c0-e685-4b4b-8c4b-33c00aec9077",
+      "title": "TaskFlow Work Block Planner",
+      "pages": [
+        {
+          "id": "0_0",
+          "title": "Page 1"
+        }
+      ],
+      "artifacts": [
+        {
+          "fileName": "taskflow_work_block_planner_b74616c0-e685-4b4b-8c4b-33c00aec9077_0_0.svg",
+          "format": "svg",
+          "scope": {
+            "type": "page",
+            "pageId": "0_0"
+          },
+          "actionHistoryLength": 791,
+          "exportOptions": {
+            "crop": {
+              "type": "content"
+            },
+            "includePageFill": false,
+            "dpi": 300
+          }
+        }
+      ]
+    }
+  ]
+}

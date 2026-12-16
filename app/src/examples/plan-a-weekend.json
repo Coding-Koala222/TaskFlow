@@ -1,0 +1,29 @@
+{
+  "id": "example-plan-a-weekend",
+  "title": "Make a weekend plan",
+  "goal": "Make room for a few important things and leave space to recharge.",
+  "description": "Make room for a few important things and leave space to recharge.",
+  "category": "personal",
+  "icon": "sun",
+  "summary": "Balance a couple of plans with downtime and a fresh start.",
+  "blocks": [
+    {
+      "id": "weekend-pick",
+      "title": "Pick the important bits",
+      "outcome": "A short list of what would make the weekend feel good.",
+      "steps": [
+        { "id": "weekend-start", "type": "start", "title": "Open your calendar", "details": "Check for anything already planned.", "minutes": 3, "done": false },
+        { "id": "weekend-list", "type": "note", "title": "Write down three priorities", "details": "Keep it flexible—one small win is plenty.", "minutes": 5, "done": false }
+      ]
+    },
+    {
+      "id": "weekend-reset",
+      "title": "Make Monday easier",
+      "outcome": "Your bag and space are ready for the week ahead.",
+      "steps": [
+        { "id": "weekend-tidy", "type": "focus", "title": "Do a ten-minute reset", "details": "Choose one small area, then stop when the timer ends.", "minutes": 10, "done": false },
+        { "id": "weekend-end", "type": "finish", "title": "Pick a fun thing to look forward to", "details": "The plan should leave room for something just for you.", "minutes": 0, "done": false }
+      ]
+    }
+  ]
+}
