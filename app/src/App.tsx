@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type TextareaHTMLAttributes } from 'react'
+import { Analytics } from '@vercel/analytics/react'
 import {
   CATEGORY_LABELS,
   STEP_LABELS,
@@ -1096,6 +1097,7 @@ function App() {
       <footer className="app-footer">
         <span><span>✳</span><br></br>taskflow</span> is <a href="https://github.com/Coding-Koala222/TaskFlow">Open-Source on GitHub</a> 
       </footer>
+      <Analytics />
     </div>
   )
 }
