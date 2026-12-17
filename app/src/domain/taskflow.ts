@@ -104,7 +104,7 @@ export const createChunk = (number: number): FlowChunk => ({
   id: createId(),
   title: `New chunk ${number}`,
   outcome: '',
-  steps: [createStep('start'), createStep('focus')],
+  steps: [createStep('start'), createStep('focus'), createStep('break'), createStep('focus'), createStep('finish')],
 })
 
 export const createFlow = (): Taskflow => ({
@@ -113,7 +113,12 @@ export const createFlow = (): Taskflow => ({
   goal: '',
   description: '',
   category: 'personal',
-  blocks: [createChunk(1)],
+  blocks: [{
+    id: createId(),
+    title: 'New chunk 1',
+    outcome: '',
+    steps: [createStep('start'), createStep('focus'), createStep('break'), createStep('focus'), createStep('finish')],
+  }],
 })
 
 export const copyExample = (example: FlowExample): Taskflow => ({

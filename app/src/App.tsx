@@ -8,6 +8,7 @@ import {
   copyExample,
   createChunk,
   createFlow,
+  createId,
   createStep,
   createStepFromIdea,
   getChunkProgress,
@@ -24,8 +25,184 @@ import { flowExamples } from './examples'
 import './App.css'
 
 const STORAGE_KEY = 'taskflow-flows-v2'
+const TUTORIAL_SEEN_KEY = 'taskflow-tutorial-seen'
+const FLOW_QUERY_PARAM = 'flow'
+const CHUNK_DRAG_TYPE = 'application/x-taskflow-chunk'
+const STEP_DRAG_TYPE = 'application/x-taskflow-step'
 
 type Page = 'flows' | 'examples' | 'editor'
+type ImageExportFormat = 'png' | 'jpg'
+
+function getFlowIdFromUrl() {
+  return new URLSearchParams(window.location.search).get(FLOW_QUERY_PARAM)
+}
+
+function escapeMarkup(value: string) {
+  return value.replace(/[&<>"']/g, (character) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;',
+  })[character]!)
+}
+
+function downloadBlob(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  link.click()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+function exportFlowJson(flow: Taskflow) {
+  downloadBlob(new Blob([JSON.stringify(flow, null, 2)], { type: 'application/json' }), `${flow.title || 'taskflow'}.json`)
+}
+
+function exportFlowPdf(flow: Taskflow) {
+  const printWindow = window.open('', '_blank')
+  if (!printWindow) {
+    window.alert('Allow pop-ups to export this flow as a PDF.')
+    return
+  }
+
+  const chunks = flow.blocks.map((chunk, index) => `
+    <section class="chunk">
+      <h2>${index + 1}. ${escapeMarkup(chunk.title)}</h2>
+      ${chunk.outcome ? `<p class="outcome">${escapeMarkup(chunk.outcome)}</p>` : ''}
+      <ol>${chunk.steps.map((step) => `
+        <li>
+          <strong>${escapeMarkup(step.title)}</strong>
+          ${step.details ? `<p>${escapeMarkup(step.details)}</p>` : ''}
+          ${step.location ? `<small>Location: ${escapeMarkup(step.location)}</small>` : ''}
+          ${step.minutes ? `<small>${step.minutes} min</small>` : ''}
+        </li>`).join('')}
+      </ol>
+    </section>`).join('')
+
+  printWindow.document.write(`<!doctype html>
+    <html><head><meta charset="utf-8"><title>${escapeMarkup(flow.title || 'TaskFlow')}</title>
+    <style>
+      body{font:15px/1.5 Arial,sans-serif;color:#242b33;max-width:780px;margin:40px auto;padding:0 24px}
+      h1{font-size:30px;margin-bottom:4px} .meta{color:#5d6872;font-size:13px}
+      .goal{margin:24px 0;padding:14px;background:#fff3ad;border:1px solid #333;border-radius:8px}
+      .chunk{margin:20px 0;padding:14px 18px;border:1px solid #45415f;border-radius:8px;break-inside:avoid}
+      h2{font-size:19px;margin:0 0 5px}.outcome{color:#555}
+      li{padding:5px 0}li p{margin:2px 0;color:#555}small{display:block;color:#626b70}
+      @media print{body{margin:0 auto;padding:0 12px}.chunk{break-inside:avoid}}
+    </style></head><body>
+    <p class="meta">${escapeMarkup(CATEGORY_LABELS[flow.category])}</p>
+    <h1>${escapeMarkup(flow.title || 'Untitled flow')}</h1>
+    ${flow.description ? `<p>${escapeMarkup(flow.description)}</p>` : ''}
+    ${flow.goal ? `<div class="goal"><strong>Overall goal</strong><br>${escapeMarkup(flow.goal)}</div>` : ''}
+    ${chunks || '<p>No chunks yet.</p>'}
+    <script>window.addEventListener('load',()=>{window.focus();window.print()})</script>
+    </body></html>`)
+  printWindow.document.close()
+}
+
+async function exportFlowImage(flow: Taskflow, format: ImageExportFormat) {
+  const width = 1000
+  const padding = 44
+  const wrapLines = (value: string, maxLength: number) => {
+    const lines: string[] = []
+    let line = ''
+    for (const word of value.split(/\s+/).filter(Boolean)) {
+      if (line && `${line} ${word}`.length > maxLength) {
+        lines.push(line)
+        line = word
+      } else {
+        line = line ? `${line} ${word}` : word
+      }
+    }
+    if (line) lines.push(line)
+    return lines
+  }
+  const flowTitleLines = wrapLines(flow.title || 'Untitled flow', 55)
+  const goalLines = wrapLines(`${CATEGORY_LABELS[flow.category]}${flow.goal ? `  ·  ${flow.goal}` : ''}`, 95)
+  const descriptionLines = wrapLines(flow.description, 105)
+  const stepLines = (step: FlowStep) => ({
+    title: wrapLines(`${STEP_LABELS[step.type]}: ${step.title || 'Untitled step'}`, 90),
+    details: wrapLines(step.details, 105),
+    metadata: wrapLines([step.location, step.minutes ? `${step.minutes} min` : ''].filter(Boolean).join(' · '), 100),
+  })
+  const chunkHeights = flow.blocks.map((chunk) => {
+    const titleLines = wrapLines(chunk.title || 'Untitled chunk', 65).length
+    const outcomeLines = wrapLines(chunk.outcome ? `Outcome: ${chunk.outcome}` : '', 105).length
+    return 32 + titleLines * 26 + outcomeLines * 19 + chunk.steps.reduce((height, step) => {
+      const lines = stepLines(step)
+      return height + lines.title.length * 22 + lines.details.length * 18 + lines.metadata.length * 16 + 18
+    }, 16)
+  })
+  const headerHeight = 66 + flowTitleLines.length * 38 + goalLines.length * 22 + descriptionLines.length * 18
+  const height = Math.max(480, padding * 2 + headerHeight + chunkHeights.reduce((total, chunkHeight) => total + chunkHeight + 20, 0))
+  const palette = ['#dedeff', '#fff0a0', '#c9f4e9', '#ffd9d4', '#c9efff']
+  let y = padding
+  const text = (lines: string[], x: number, top: number, size: number, lineHeight: number, weight = 400, color = '#242b33') =>
+    `<text x="${x}" y="${top}" font-family="Arial,sans-serif" font-size="${size}" font-weight="${weight}" fill="${color}">${lines.map((line, index) => `<tspan x="${x}" dy="${index === 0 ? 0 : lineHeight}">${escapeMarkup(line)}</tspan>`).join('')}</text>`
+  const contents = [text(flowTitleLines, padding, y + 32, 30, 38, 700)]
+  y += 42 + flowTitleLines.length * 38
+  contents.push(text(goalLines, padding, y, 14, 22, 400, '#555f68'))
+  y += goalLines.length * 22
+  if (descriptionLines.length) {
+    contents.push(text(descriptionLines, padding, y + 2, 12, 18, 400, '#626b70'))
+    y += descriptionLines.length * 18 + 4
+  }
+  y += 20
+
+  for (const [chunkIndex, chunk] of flow.blocks.entries()) {
+    const chunkHeight = chunkHeights[chunkIndex]
+    contents.push(`<rect x="${padding}" y="${y}" width="${width - padding * 2}" height="${chunkHeight}" rx="14" fill="${palette[chunkIndex % palette.length]}" stroke="#242b33" stroke-width="2"/>`)
+    const chunkTitleLines = wrapLines(`${String(chunkIndex + 1).padStart(2, '0')}  ${chunk.title || 'Untitled chunk'}`, 65)
+    contents.push(text(chunkTitleLines, padding + 20, y + 30, 19, 26, 700))
+    const outcomeLines = wrapLines(chunk.outcome ? `Outcome: ${chunk.outcome}` : '', 105)
+    if (outcomeLines.length) contents.push(text(outcomeLines, padding + 20, y + 30 + chunkTitleLines.length * 26, 12, 19, 400, '#46515a'))
+    let stepY = y + 32 + chunkTitleLines.length * 26 + outcomeLines.length * 19 + 8
+    for (const step of chunk.steps) {
+      contents.push(`<circle cx="${padding + 24}" cy="${stepY - 5}" r="5" fill="#218c7d"/>`)
+      const lines = stepLines(step)
+      contents.push(text(lines.title, padding + 40, stepY, 14, 22, 700))
+      stepY += lines.title.length * 22
+      if (lines.details.length) {
+        contents.push(text(lines.details, padding + 40, stepY, 12, 18, 400, '#555f68'))
+        stepY += lines.details.length * 18
+      }
+      if (lines.metadata.length) {
+        contents.push(text(lines.metadata, padding + 40, stepY, 11, 16, 400, '#626b70'))
+        stepY += lines.metadata.length * 16
+      }
+      stepY += 18
+    }
+    y += chunkHeight + 20
+  }
+
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="100%" height="100%" fill="#fffdf7"/>${contents.join('')}</svg>`
+  const svgUrl = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }))
+  try {
+    const image = new Image()
+    image.src = svgUrl
+    await new Promise<void>((resolve, reject) => {
+      image.onload = () => resolve()
+      image.onerror = () => reject(new Error('Could not render the flow image.'))
+    })
+    const canvas = document.createElement('canvas')
+    canvas.width = width
+    canvas.height = height
+    const context = canvas.getContext('2d')
+    if (!context) throw new Error('Image export is not supported by this browser.')
+    if (format === 'jpg') {
+      context.fillStyle = '#fffdf7'
+      context.fillRect(0, 0, width, height)
+    }
+    context.drawImage(image, 0, 0)
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, format === 'jpg' ? 'image/jpeg' : 'image/png'))
+    if (!blob) throw new Error('Could not create the flow image.')
+    downloadBlob(blob, `${flow.title || 'taskflow'}.${format}`)
+  } finally {
+    URL.revokeObjectURL(svgUrl)
+  }
+}
 
 function AutoResizeTextarea({ value, ...props }: { value: string } & Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'rows' | 'value'>) {
   const textareaRef = useRef<HTMLTextAreaElement>(null)
@@ -236,17 +413,79 @@ function TutorialDialog({ index, onClose, onChangeStep }: { index: number; onClo
 
 function App() {
   const [initialState] = useState(readFlows)
+  const initialFlowId = initialState.flows.find((flow) => flow.id === getFlowIdFromUrl())?.id ?? null
   const [flows, setFlows] = useState(initialState.flows)
   const [storageMessage, setStorageMessage] = useState(initialState.message)
   const [hasChanges, setHasChanges] = useState(false)
-  const [page, setPage] = useState<Page>('flows')
-  const [activeFlowId, setActiveFlowId] = useState<string | null>(null)
+  const [page, setPage] = useState<Page>(initialFlowId ? 'editor' : 'flows')
+  const [activeFlowId, setActiveFlowId] = useState<string | null>(initialFlowId)
+  const [hasSeenTutorial, setHasSeenTutorial] = useState(() => {
+    try {
+      return localStorage.getItem(TUTORIAL_SEEN_KEY) === 'true'
+    } catch (error) {
+      console.error('Unable to read TaskFlow tutorial preference.', error)
+      return false
+    }
+  })
   const [tutorialStep, setTutorialStep] = useState<number | null>(null)
   const [quickIdeasChunkId, setQuickIdeasChunkId] = useState<string | null>(null)
   const [celebrationId, setCelebrationId] = useState(0)
+  const [draggingChunkId, setDraggingChunkId] = useState<string | null>(null)
+  const [draggingStep, setDraggingStep] = useState<{ chunkId: string; stepId: string } | null>(null)
+  const importInputRef = useRef<HTMLInputElement>(null)
+  const currentUrlRef = useRef(window.location.href)
+  const routeInitializedRef = useRef(false)
   const activeFlow = flows.find((flow) => flow.id === activeFlowId)
   const activeProgress = activeFlow ? getFlowProgress(activeFlow) : { completed: 0, total: 0, percent: 0 }
   const closeTutorial = useCallback(() => setTutorialStep(null), [])
+
+  useLayoutEffect(() => {
+    if (page === 'editor' && activeFlowId) window.scrollTo(0, 0)
+  }, [activeFlowId, page])
+
+  const showTutorial = () => {
+    setTutorialStep(0)
+    if (hasSeenTutorial) return
+    setHasSeenTutorial(true)
+    try {
+      localStorage.setItem(TUTORIAL_SEEN_KEY, 'true')
+    } catch (error) {
+      console.error('Unable to save TaskFlow tutorial preference.', error)
+      setStorageMessage('Could not save your tour preference in this browser.')
+    }
+  }
+
+  useEffect(() => {
+    const handlePopState = () => {
+      currentUrlRef.current = window.location.href
+      const requestedFlowId = getFlowIdFromUrl()
+      const flowId = flows.some((flow) => flow.id === requestedFlowId) ? requestedFlowId : null
+      setActiveFlowId(flowId)
+      setPage(flowId ? 'editor' : 'flows')
+    }
+    window.addEventListener('popstate', handlePopState)
+    return () => window.removeEventListener('popstate', handlePopState)
+  }, [flows])
+
+  useEffect(() => {
+    const url = new URL(window.location.href)
+    if (page === 'editor' && activeFlow) url.searchParams.set(FLOW_QUERY_PARAM, activeFlow.id)
+    else url.searchParams.delete(FLOW_QUERY_PARAM)
+
+    if (!routeInitializedRef.current) {
+      routeInitializedRef.current = true
+      if (!initialFlowId && window.location.search !== url.search) {
+        window.history.replaceState(null, '', url)
+        currentUrlRef.current = url.href
+      }
+      return
+    }
+
+    if (url.href !== currentUrlRef.current) {
+      window.history.pushState(null, '', url)
+      currentUrlRef.current = url.href
+    }
+  }, [activeFlow, initialFlowId, page])
 
   const saveFlows = (nextFlows: Taskflow[]) => {
     setFlows(nextFlows)
@@ -270,6 +509,12 @@ function App() {
       ...flow,
       blocks: flow.blocks.map((chunk) => (chunk.id === chunkId ? updater(chunk) : chunk)),
     }))
+  }
+
+  const removeChunk = (chunkId: string) => {
+    const chunk = activeFlow?.blocks.find((item) => item.id === chunkId)
+    if (!chunk || !window.confirm(`Delete "${chunk.title || 'Untitled chunk'}" and its steps? This cannot be undone.`)) return
+    updateFlow((flow) => ({ ...flow, blocks: flow.blocks.filter((item) => item.id !== chunkId) }))
   }
 
   const updateStep = (chunkId: string, stepId: string, updater: (step: FlowStep) => FlowStep) => {
@@ -306,10 +551,64 @@ function App() {
     saveFlows([...flows, flow])
     setActiveFlowId(flow.id)
     setPage('editor')
+    if (!hasSeenTutorial) showTutorial()
   }
 
   const removeFlow = (flowId: string) => {
+    const flow = flows.find((item) => item.id === flowId)
+    if (!flow || !window.confirm(`Delete "${flow.title || 'Untitled flow'}"? This cannot be undone.`)) return
     saveFlows(flows.filter((flow) => flow.id !== flowId))
+  }
+
+  const importFlow = async (file: File) => {
+    try {
+      const parsed: unknown = JSON.parse(await file.text())
+      const normalized = normalizeTaskflow(parsed)
+      if (!normalized) throw new Error('This file does not contain a valid TaskFlow flow.')
+      const imported: Taskflow = {
+        ...normalized,
+        id: createId(),
+        blocks: normalized.blocks.map((chunk) => ({
+          ...chunk,
+          id: createId(),
+          steps: chunk.steps.map((step) => ({ ...step, id: createId() })),
+        })),
+      }
+      saveFlows([...flows, imported])
+      setActiveFlowId(imported.id)
+      setPage('editor')
+    } catch (error) {
+      console.error('Unable to import TaskFlow flow.', error)
+      window.alert(error instanceof Error ? error.message : 'Unable to import this flow.')
+    } finally {
+      if (importInputRef.current) importInputRef.current.value = ''
+    }
+  }
+
+  const reorderChunks = (sourceId: string, targetId: string) => {
+    if (sourceId === targetId || !activeFlow) return
+    const sourceIndex = activeFlow.blocks.findIndex((chunk) => chunk.id === sourceId)
+    const targetIndex = activeFlow.blocks.findIndex((chunk) => chunk.id === targetId)
+    if (sourceIndex < 0 || targetIndex < 0) return
+    const blocks = [...activeFlow.blocks]
+    const [moved] = blocks.splice(sourceIndex, 1)
+    blocks.splice(targetIndex, 0, moved)
+    updateFlow((flow) => ({ ...flow, blocks }))
+  }
+
+  const reorderSteps = (chunkId: string, sourceId: string, targetId: string) => {
+    if (sourceId === targetId) return
+    const chunk = activeFlow?.blocks.find((item) => item.id === chunkId)
+    if (!chunk) return
+    const sourceIndex = chunk.steps.findIndex((step) => step.id === sourceId)
+    const targetIndex = chunk.steps.findIndex((step) => step.id === targetId)
+    if (sourceIndex < 0 || targetIndex < 0) return
+    const movedStep = chunk.steps[sourceIndex]
+    if (movedStep.type === 'finish' || chunk.steps[targetIndex].type === 'finish') return
+    const steps = [...chunk.steps]
+    const [moved] = steps.splice(sourceIndex, 1)
+    steps.splice(targetIndex, 0, moved)
+    updateChunk(chunkId, (current) => ({ ...current, steps }))
   }
 
   const addExample = (example: (typeof flowExamples)[number]) => {
@@ -321,13 +620,13 @@ function App() {
       <header className="topbar">
         <button className="brand" type="button" onClick={() => setPage('flows')} aria-label="TaskFlow home">
           <span className="brand-mark"><span /></span>
-          <span className="brand-copy"><strong>taskflow</strong><small>little steps, big things</small></span>
+          <span className="brand-copy"><strong>taskflow</strong><small>little steps, big results</small></span>
         </button>
 
         <nav className="main-nav" aria-label="Main navigation">
           <button className={`nav-link ${page !== 'examples' ? 'active' : ''}`} type="button" onClick={() => setPage('flows')}>My flows</button>
           <button className={`nav-link ${page === 'examples' ? 'active' : ''}`} type="button" onClick={() => setPage('examples')}>Examples <span className="nav-spark">✳</span></button>
-          <button className="nav-link tutorial-nav-link" type="button" onClick={() => setTutorialStep(0)} aria-label="How it works">
+          <button className="nav-link tutorial-nav-link" type="button" onClick={showTutorial} aria-label="How it works">
             <span className="tutorial-help-mark" aria-hidden="true">?</span><span className="tutorial-nav-label">How it works</span>
           </button>
         </nav>
@@ -343,7 +642,7 @@ function App() {
           <section className="home-page">
             <div className="welcome-panel">
               <div className="welcome-copy">
-                <div className="eyebrow"><span className="eyebrow-star">✳</span> YOUR PERSONAL + SCHOOL PLANNER</div>
+                <div className="eyebrow"><span className="eyebrow-star">✳</span> YOUR PERSONAL TIME BLOCK PLANNER</div>
                 <h1>Make a little progress.<br /><span>It adds up.</span></h1>
                 <p>Turn homework, big plans, and everyday stuff into friendly little flows you can actually start.</p>
                 <div className="welcome-actions">
@@ -367,10 +666,24 @@ function App() {
 
             <div className="section-title-row">
               <div>
-                <div className="section-kicker">YOUR LITTLE LAUNCHPAD</div>
+                <div className="section-kicker">YOUR LAUNCHPAD</div>
                 <h2>My flows <span className="count-pill">{flows.length}</span></h2>
               </div>
-              <button className="small-link" type="button" onClick={() => setPage('examples')}>Need an idea? <span>Browse examples →</span></button>
+              <div className="flow-home-actions">
+                <input
+                  ref={importInputRef}
+                  className="sr-only"
+                  type="file"
+                  accept="application/json,.json"
+                  aria-label="Choose a TaskFlow JSON file to import"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0]
+                    if (file) void importFlow(file)
+                  }}
+                />
+                <button className="small-link" type="button" onClick={() => importInputRef.current?.click()}>Import JSON</button>
+                <button className="small-link" type="button" onClick={() => setPage('examples')}>Need an idea? <span>Browse examples →</span></button>
+              </div>
             </div>
 
             {flows.length > 0 ? (
@@ -462,6 +775,18 @@ function App() {
           <section className="editor-page">
             <div className="editor-toolbar">
               <button className="back-link" type="button" onClick={() => setPage('flows')}>← My flows</button>
+              <div className="editor-export-actions" aria-label="Export flow">
+                <button type="button" onClick={() => exportFlowJson(activeFlow)}>Export JSON</button>
+                <button type="button" onClick={() => exportFlowPdf(activeFlow)}>Export PDF</button>
+                <button type="button" onClick={() => void exportFlowImage(activeFlow, 'jpg').catch((error: unknown) => {
+                  console.error('Unable to export TaskFlow image.', error)
+                  window.alert(error instanceof Error ? error.message : 'Unable to export this image.')
+                })}>JPG</button>
+                <button type="button" onClick={() => void exportFlowImage(activeFlow, 'png').catch((error: unknown) => {
+                  console.error('Unable to export TaskFlow image.', error)
+                  window.alert(error instanceof Error ? error.message : 'Unable to export this image.')
+                })}>PNG</button>
+              </div>
               <label className={`category-picker category-${activeFlow.category}`}>
                 <span>FOR</span>
                 <select
@@ -530,10 +855,37 @@ function App() {
                   const chunkIsFinished = chunk.steps.at(-1)?.type === 'finish'
                   const chunkProgress = getChunkProgress(chunk)
                   return (
-                    <article className="flow-chunk" key={chunk.id}>
+                    <article
+                      className={`flow-chunk ${draggingChunkId === chunk.id ? 'is-dragging' : ''}`}
+                      key={chunk.id}
+                      onDragOver={(event) => {
+                        if (event.dataTransfer.types.includes(CHUNK_DRAG_TYPE)) event.preventDefault()
+                      }}
+                      onDrop={(event) => {
+                        if (!event.dataTransfer.types.includes(CHUNK_DRAG_TYPE)) return
+                        event.preventDefault()
+                        event.stopPropagation()
+                        const sourceId = event.dataTransfer.getData(CHUNK_DRAG_TYPE)
+                        reorderChunks(sourceId, chunk.id)
+                        setDraggingChunkId(null)
+                      }}
+                    >
                       <div className={`chunk-card chunk-tone-${chunkIndex % 5}`}>
                         <div className="chunk-header">
                           <span className="chunk-number">{String(chunkIndex + 1).padStart(2, '0')}</span>
+                          <button
+                            className="drag-handle chunk-drag-handle"
+                            type="button"
+                            draggable
+                            aria-label={`Drag to reorder ${chunk.title || 'chunk'}`}
+                            title="Drag to reorder chunk"
+                            onDragStart={(event) => {
+                              event.dataTransfer.setData(CHUNK_DRAG_TYPE, chunk.id)
+                              event.dataTransfer.effectAllowed = 'move'
+                              setDraggingChunkId(chunk.id)
+                            }}
+                            onDragEnd={() => setDraggingChunkId(null)}
+                          >⠿</button>
                           <div className="chunk-title-group">
                             <span className="chunk-label">TASK CHUNK</span>
                             <label className="sr-only" htmlFor={`chunk-title-${chunk.id}`}>Chunk title</label>
@@ -545,7 +897,7 @@ function App() {
                               placeholder="Name this chunk"
                             />
                           </div>
-                          <button className="chunk-delete" type="button" aria-label={`Delete ${chunk.title || 'chunk'}`} onClick={() => updateFlow((flow) => ({ ...flow, blocks: flow.blocks.filter((item) => item.id !== chunk.id) }))}>×</button>
+                          <button className="chunk-delete" type="button" aria-label={`Delete ${chunk.title || 'chunk'}`} onClick={() => removeChunk(chunk.id)}>×</button>
                         </div>
                         <div className="chunk-outcome">
                           <span>WHEN THIS IS DONE...</span>
@@ -572,9 +924,40 @@ function App() {
                         {chunk.steps.map((step, stepIndex) => {
                           const isLast = stepIndex === chunk.steps.length - 1
                           return (
-                            <div className="step-row" key={step.id}>
+                            <div
+                              className={`step-row ${draggingStep?.stepId === step.id ? 'is-dragging' : ''}`}
+                              key={step.id}
+                              onDragOver={(event) => {
+                                if (event.dataTransfer.types.includes(STEP_DRAG_TYPE)) event.preventDefault()
+                              }}
+                              onDrop={(event) => {
+                                if (!event.dataTransfer.types.includes(STEP_DRAG_TYPE)) return
+                                event.preventDefault()
+                                event.stopPropagation()
+                                const sourceId = event.dataTransfer.getData(STEP_DRAG_TYPE)
+                                if (draggingStep?.chunkId === chunk.id) reorderSteps(chunk.id, sourceId, step.id)
+                                setDraggingStep(null)
+                              }}
+                            >
                               <span className={`step-connector ${step.type === 'finish' ? 'terminal' : ''}`} aria-hidden="true" />
                               <article className={`step-card step-${step.type} ${step.done ? 'is-done' : ''}`}>
+                                <button
+                                  className="drag-handle step-drag-handle"
+                                  type="button"
+                                  draggable={step.type !== 'finish'}
+                                  aria-label={`Drag to reorder ${step.title || STEP_LABELS[step.type]} step`}
+                                  title={step.type === 'finish' ? 'Finish steps stay at the end' : 'Drag to reorder step'}
+                                  onDragStart={(event) => {
+                                    if (step.type === 'finish') {
+                                      event.preventDefault()
+                                      return
+                                    }
+                                    event.dataTransfer.setData(STEP_DRAG_TYPE, step.id)
+                                    event.dataTransfer.effectAllowed = 'move'
+                                    setDraggingStep({ chunkId: chunk.id, stepId: step.id })
+                                  }}
+                                  onDragEnd={() => setDraggingStep(null)}
+                                >⠿</button>
                                 <span className="step-shape"><StepIcon type={step.type} /></span>
                                 <label className="sr-only" htmlFor={`step-type-${step.id}`}>Step type</label>
                                 <select
