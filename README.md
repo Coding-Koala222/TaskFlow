@@ -27,6 +27,7 @@ TaskFlow is designed for personal and school planning, not workplace project man
 ## What the prototype can do
 
 - Create, edit, open, and delete multiple flows.
+- Create folders, browse flows by folder, and move flows between folders.
 - Import and export flows as JSON files, and export a flow as a PDF, JPG, or PNG.
 - Reorder chunks and steps with drag-and-drop handles.
 - Confirm before deleting a flow.
@@ -65,9 +66,10 @@ Vite prints a local address in the terminal. Open that address in a browser to u
 
 ### Build and check the app
 
-Run these commands from the `app` directory:
+Open a terminal at the project folder and run:
 
 ```powershell
+cd app
 npm run build
 npm run lint
 ```
@@ -81,14 +83,15 @@ There is not currently a separate automated unit-test suite.
 ## How to use TaskFlow
 
 1. Create a flow and give the task a name.
-2. Write an overall goal in the highlighted goal area.
-3. Add or rename chunks to divide the task into parts. Describe what each chunk should accomplish.
-4. A new flow starts with Start, Action, Break, Action, and Finish / End steps. Add other steps using the five core types or choose an optional Quick idea.
-5. Edit the suggested titles, notes, optional spaces or locations, and time estimates to fit the task. Text fields grow as you type, and the highlighted time control can be changed for each timed step.
-6. Check off steps as they are completed. Add a Finish / End step when the chunk has a clear stopping point.
-7. Follow progress on the chunk tracker and the overall flow tracker. Update the plan whenever it needs to change.
-8. Use **Import JSON** on the flows page to add a previously exported flow. In the editor, use the export buttons to download JSON or an image; PDF export opens the browser print dialog, where you can save as PDF.
-9. Drag the handle beside a chunk or step to reorder it. Finish / End steps remain at the end of their chunk.
+2. Create a folder from **My flows** when you want to group related flows. Select the folder to browse it, and use each flow's folder menu to move it.
+3. Write an overall goal in the highlighted goal area.
+4. Add or rename chunks to divide the task into parts. Describe what each chunk should accomplish.
+5. A new flow starts with Start, Action, Break, Action, and Finish / End steps. Add other steps using the five core types or choose an optional Quick idea.
+6. Edit the suggested titles, notes, optional spaces or locations, and time estimates to fit the task. Text fields grow as you type, and the highlighted time control can be changed for each timed step.
+7. Check off steps as they are completed. Add a Finish / End step when the chunk has a clear stopping point.
+8. Follow progress on the chunk tracker and the overall flow tracker. Update the plan whenever it needs to change.
+9. Use **Import JSON** on the flows page to add a previously exported flow. In the editor, use the export buttons to download JSON or an image; PDF export opens the browser print dialog, where you can save as PDF.
+10. Drag the handle beside a chunk or step to reorder it. Finish / End steps remain at the end of their chunk.
 
 Open **How it works** in the top navigation for a short optional walkthrough. It can be skipped or closed at any time.
 

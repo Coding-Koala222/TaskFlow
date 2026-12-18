@@ -3,6 +3,11 @@ export const STEP_TYPES = ['start', 'focus', 'note', 'break', 'finish'] as const
 export type StepType = (typeof STEP_TYPES)[number]
 export type FlowCategory = 'school' | 'personal' | 'home'
 
+export type FlowFolder = {
+  id: string
+  name: string
+}
+
 export type FlowStep = {
   id: string
   type: StepType

@@ -61,14 +61,19 @@
 .count-pill { display: inline-grid; min-width: 23px; height: 23px; margin-left: 5px; place-items: center; vertical-align: 2px; border-radius: 50%; background: var(--yellow); font: 800 10px 'Segoe UI', sans-serif; }
 .small-link { color: #737b83; font-size: 10px; }
 .small-link span { margin-left: 4px; color: #6357a0; }
+.folder-nav { margin: 0 2px 17px; display: flex; flex-wrap: wrap; gap: 8px; }
+.folder-tab { padding: 7px 11px; display: inline-flex; align-items: center; gap: 7px; border: 1.5px solid #c9c4b8; border-radius: 999px; background: rgba(255,255,255,.55); color: #59646a; font-size: 10px; font-weight: 700; }
+.folder-tab > span:last-child { min-width: 17px; padding: 2px 4px; border-radius: 999px; background: #e9e5db; color: #59646a; font-size: 9px; text-align: center; }
+.folder-tab.active { border-color: var(--ink); background: var(--yellow); color: var(--ink); }
+.folder-tab.active > span:last-child { background: rgba(255,255,255,.7); }
 .flow-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 17px; }
-.flow-card { min-width: 0; min-height: 218px; position: relative; border: 2px solid var(--ink); border-radius: 14px; box-shadow: 4px 4px 0 var(--ink); transition: transform .14s, box-shadow .14s; }
+.flow-card { min-width: 0; min-height: 254px; position: relative; border: 2px solid var(--ink); border-radius: 14px; box-shadow: 4px 4px 0 var(--ink); transition: transform .14s, box-shadow .14s; }
 .flow-card:hover { transform: translate(2px, 2px); box-shadow: 2px 2px 0 var(--ink); }
 .card-color-0 { background: #fff3ad; }
 .card-color-1 { background: #dedeff; }
 .card-color-2 { background: #d7faf5; }
 .card-color-3 { background: #ffe0dc; }
-.flow-card-open { width: 100%; height: 100%; padding: 17px; display: flex; flex-direction: column; border: 0; background: transparent; color: var(--ink); text-align: left; }
+.flow-card-open { width: 100%; height: 100%; padding: 17px 17px 56px; display: flex; flex-direction: column; border: 0; background: transparent; color: var(--ink); text-align: left; }
 .flow-card-top { display: flex; justify-content: space-between; align-items: center; }
 .category-sticker { display: inline-flex; padding: 5px 9px; border: 1.5px solid var(--ink); border-radius: 999px; background: var(--paper); color: var(--ink); font-size: 8px; font-weight: 800; letter-spacing: .25px; }
 .category-school { background: #bcecff; }
@@ -87,6 +92,8 @@
 .card-progress span { height: 100%; display: block; background: var(--teal-strong); }
 .delete-flow-button { position: absolute; top: 49px; right: 13px; display: grid; width: 26px; height: 26px; place-items: center; border: 1.5px solid var(--ink); border-radius: 50%; background: #fff; color: var(--ink); font-size: 17px; line-height: 1; opacity: 0; transition: opacity .12s; }
 .flow-card:hover .delete-flow-button, .delete-flow-button:focus-visible { opacity: 1; }
+.flow-folder-picker { position: absolute; right: 13px; bottom: 13px; left: 13px; }
+.flow-folder-picker select { width: 100%; padding: 6px 8px; border: 1.5px solid var(--ink); border-radius: 6px; background: rgba(255,253,247,.88); color: var(--ink); font: 700 9px 'Segoe UI', sans-serif; }
 .add-flow-card { min-height: 218px; display: flex; align-items: center; flex-direction: column; justify-content: center; gap: 8px; border: 2px dashed #aaa69b; border-radius: 14px; background: rgba(255,255,255,.42); color: #727a7c; }
 .add-flow-card:hover { border-color: var(--ink); background: #fffdf7; }
 .add-flow-plus { width: 36px; height: 36px; display: grid; place-items: center; border: 2px solid var(--ink); border-radius: 50%; background: var(--teal); color: var(--ink); font-size: 23px; }
@@ -363,7 +370,8 @@
   .section-title-row h2 { font-size: 19px; }
   .small-link { max-width: 123px; text-align: right; line-height: 1.5; }
   .flow-grid, .example-grid { grid-template-columns: 1fr; gap: 14px; }
-  .flow-card, .add-flow-card { min-height: 204px; }
+  .flow-card { min-height: 254px; }
+  .add-flow-card { min-height: 204px; }
   .empty-flows { padding: 31px 14px; }
   .empty-flows h3 { font-size: 15px; }
   .empty-flows p { font-size: 10px; }

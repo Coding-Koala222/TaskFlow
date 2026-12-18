@@ -17,6 +17,7 @@ import {
   normalizeTaskflow,
   type FlowCategory,
   type FlowChunk,
+  type FlowFolder,
   type FlowStep,
   type StepIdea,
   type StepType,
@@ -237,20 +238,52 @@ function ConfettiCelebration() {
   )
 }
 
-function readFlows(): { flows: Taskflow[]; message: string } {
+function readLibrary(): { flows: Taskflow[]; folders: FlowFolder[]; flowFolders: Record<string, string>; message: string } {
   try {
     const saved = localStorage.getItem(STORAGE_KEY)
-    if (!saved) return { flows: [], message: '' }
+    if (!saved) return { flows: [], folders: [], flowFolders: {}, message: '' }
 
     const parsed: unknown = JSON.parse(saved)
     if (Array.isArray(parsed)) {
       const normalized = parsed.map(normalizeTaskflow)
-      if (normalized.every((flow): flow is Taskflow => flow !== null)) return { flows: normalized, message: '' }
+      if (normalized.every((flow): flow is Taskflow => flow !== null)) {
+        return { flows: normalized, folders: [], flowFolders: {}, message: '' }
+      }
     }
-    return { flows: [], message: 'Saved flows could not be read. New changes will be saved here.' }
+    if (parsed && typeof parsed === 'object' && 'flows' in parsed && 'folders' in parsed && 'flowFolders' in parsed) {
+      const savedLibrary = parsed as { flows: unknown; folders: unknown; flowFolders: unknown }
+      if (
+        Array.isArray(savedLibrary.flows) &&
+        Array.isArray(savedLibrary.folders) &&
+        savedLibrary.flowFolders &&
+        typeof savedLibrary.flowFolders === 'object' &&
+        !Array.isArray(savedLibrary.flowFolders)
+      ) {
+        const flows = savedLibrary.flows.map(normalizeTaskflow)
+        const folders = savedLibrary.folders
+        if (
+          flows.every((flow): flow is Taskflow => flow !== null) &&
+          folders.every((folder): folder is FlowFolder =>
+            Boolean(folder && typeof folder === 'object' && 'id' in folder && 'name' in folder &&
+              typeof folder.id === 'string' && typeof folder.name === 'string'),
+          )
+        ) {
+          const flowIds = new Set(flows.map((flow) => flow.id))
+          const folderIds = new Set(folders.map((folder) => folder.id))
+          const flowFolders = Object.fromEntries(
+            Object.entries(savedLibrary.flowFolders).filter(
+              ([flowId, folderId]) =>
+                flowIds.has(flowId) && typeof folderId === 'string' && folderIds.has(folderId),
+            ),
+          )
+          return { flows, folders, flowFolders, message: '' }
+        }
+      }
+    }
+    return { flows: [], folders: [], flowFolders: {}, message: 'Saved flows could not be read. New changes will be saved here.' }
   } catch (error) {
     console.error('Unable to load saved TaskFlow flows.', error)
-    return { flows: [], message: 'Browser storage is unavailable. Changes may not be saved.' }
+    return { flows: [], folders: [], flowFolders: {}, message: 'Browser storage is unavailable. Changes may not be saved.' }
   }
 }
 
@@ -413,9 +446,12 @@ function TutorialDialog({ index, onClose, onChangeStep }: { index: number; onClo
 }
 
 function App() {
-  const [initialState] = useState(readFlows)
+  const [initialState] = useState(readLibrary)
   const initialFlowId = initialState.flows.find((flow) => flow.id === getFlowIdFromUrl())?.id ?? null
   const [flows, setFlows] = useState(initialState.flows)
+  const [folders, setFolders] = useState(initialState.folders)
+  const [flowFolders, setFlowFolders] = useState(initialState.flowFolders)
+  const [selectedFolderId, setSelectedFolderId] = useState<string | null>(null)
   const [storageMessage, setStorageMessage] = useState(initialState.message)
   const [hasChanges, setHasChanges] = useState(false)
   const [page, setPage] = useState<Page>(initialFlowId ? 'editor' : 'flows')
@@ -437,6 +473,10 @@ function App() {
   const currentUrlRef = useRef(window.location.href)
   const routeInitializedRef = useRef(false)
   const activeFlow = flows.find((flow) => flow.id === activeFlowId)
+  const selectedFolder = folders.find((folder) => folder.id === selectedFolderId)
+  const visibleFlows = selectedFolderId
+    ? flows.filter((flow) => flowFolders[flow.id] === selectedFolderId)
+    : flows
   const activeProgress = activeFlow ? getFlowProgress(activeFlow) : { completed: 0, total: 0, percent: 0 }
   const closeTutorial = useCallback(() => setTutorialStep(null), [])
 
@@ -488,17 +528,25 @@ function App() {
     }
   }, [activeFlow, initialFlowId, page])
 
-  const saveFlows = (nextFlows: Taskflow[]) => {
+  const saveLibrary = (nextFlows: Taskflow[], nextFolders = folders, nextFlowFolders = flowFolders) => {
     setFlows(nextFlows)
+    setFolders(nextFolders)
+    setFlowFolders(nextFlowFolders)
     setHasChanges(true)
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(nextFlows))
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        flows: nextFlows,
+        folders: nextFolders,
+        flowFolders: nextFlowFolders,
+      }))
       setStorageMessage('')
     } catch (error) {
       console.error('Unable to save TaskFlow flows.', error)
       setStorageMessage('Could not save changes in this browser.')
     }
   }
+
+  const saveFlows = (nextFlows: Taskflow[]) => saveLibrary(nextFlows)
 
   const updateFlow = (updater: (flow: Taskflow) => Taskflow) => {
     if (!activeFlow) return
@@ -549,7 +597,10 @@ function App() {
   }
 
   const startFlow = (flow: Taskflow) => {
-    saveFlows([...flows, flow])
+    const nextFlowFolders = selectedFolderId
+      ? { ...flowFolders, [flow.id]: selectedFolderId }
+      : flowFolders
+    saveLibrary([...flows, flow], folders, nextFlowFolders)
     setActiveFlowId(flow.id)
     setPage('editor')
     if (!hasSeenTutorial) showTutorial()
@@ -558,7 +609,33 @@ function App() {
   const removeFlow = (flowId: string) => {
     const flow = flows.find((item) => item.id === flowId)
     if (!flow || !window.confirm(`Delete "${flow.title || 'Untitled flow'}"? This cannot be undone.`)) return
-    saveFlows(flows.filter((flow) => flow.id !== flowId))
+    const nextFlowFolders = { ...flowFolders }
+    delete nextFlowFolders[flowId]
+    saveLibrary(flows.filter((item) => item.id !== flowId), folders, nextFlowFolders)
+  }
+
+  const createFolder = () => {
+    const name = window.prompt('Name your folder')
+    if (name === null) return
+    const trimmedName = name.trim()
+    if (!trimmedName) {
+      window.alert('Enter a folder name to create a folder.')
+      return
+    }
+    if (folders.some((folder) => folder.name.toLocaleLowerCase() === trimmedName.toLocaleLowerCase())) {
+      window.alert('A folder with that name already exists.')
+      return
+    }
+    const folder = { id: createId(), name: trimmedName }
+    saveLibrary(flows, [...folders, folder], flowFolders)
+    setSelectedFolderId(folder.id)
+  }
+
+  const moveFlowToFolder = (flowId: string, folderId: string) => {
+    const nextFlowFolders = { ...flowFolders }
+    if (folderId) nextFlowFolders[flowId] = folderId
+    else delete nextFlowFolders[flowId]
+    saveLibrary(flows, folders, nextFlowFolders)
   }
 
   const importFlow = async (file: File) => {
@@ -575,7 +652,10 @@ function App() {
           steps: chunk.steps.map((step) => ({ ...step, id: createId() })),
         })),
       }
-      saveFlows([...flows, imported])
+      const nextFlowFolders = selectedFolderId
+        ? { ...flowFolders, [imported.id]: selectedFolderId }
+        : flowFolders
+      saveLibrary([...flows, imported], folders, nextFlowFolders)
       setActiveFlowId(imported.id)
       setPage('editor')
     } catch (error) {
@@ -668,7 +748,7 @@ function App() {
             <div className="section-title-row">
               <div>
                 <div className="section-kicker">YOUR LAUNCHPAD</div>
-                <h2>My flows <span className="count-pill">{flows.length}</span></h2>
+                <h2>{selectedFolder?.name ?? 'My flows'} <span className="count-pill">{visibleFlows.length}</span></h2>
               </div>
               <div className="flow-home-actions">
                 <input
@@ -683,13 +763,37 @@ function App() {
                   }}
                 />
                 <button className="small-link" type="button" onClick={() => importInputRef.current?.click()}>Import JSON</button>
+                <button className="small-link" type="button" onClick={createFolder}>+ New folder</button>
                 <button className="small-link" type="button" onClick={() => setPage('examples')}>Need an idea? <span>Browse examples →</span></button>
               </div>
             </div>
 
-            {flows.length > 0 ? (
+            <nav className="folder-nav" aria-label="Flow folders">
+              <button
+                className={`folder-tab ${selectedFolderId === null ? 'active' : ''}`}
+                type="button"
+                aria-pressed={selectedFolderId === null}
+                onClick={() => setSelectedFolderId(null)}
+              >
+                All flows <span>{flows.length}</span>
+              </button>
+              {folders.map((folder) => (
+                <button
+                  className={`folder-tab ${selectedFolderId === folder.id ? 'active' : ''}`}
+                  type="button"
+                  aria-pressed={selectedFolderId === folder.id}
+                  key={folder.id}
+                  onClick={() => setSelectedFolderId(folder.id)}
+                >
+                  <span aria-hidden="true">▰</span> {folder.name}
+                  <span>{flows.filter((flow) => flowFolders[flow.id] === folder.id).length}</span>
+                </button>
+              ))}
+            </nav>
+
+            {visibleFlows.length > 0 ? (
               <div className="flow-grid">
-                {flows.map((flow, index) => {
+                {visibleFlows.map((flow, index) => {
                   const progress = getFlowProgress(flow)
                   return (
                     <article className={`flow-card card-color-${index % 4}`} key={flow.id}>
@@ -712,6 +816,17 @@ function App() {
                         </div>
                         <div className="card-progress"><span style={{ width: `${progress.percent}%` }} /></div>
                       </button>
+                      <label className="flow-folder-picker">
+                        <span className="sr-only">Folder for {flow.title || 'Untitled flow'}</span>
+                        <select
+                          aria-label={`Folder for ${flow.title || 'Untitled flow'}`}
+                          value={flowFolders[flow.id] ?? ''}
+                          onChange={(event) => moveFlowToFolder(flow.id, event.target.value)}
+                        >
+                          <option value="">All flows (no folder)</option>
+                          {folders.map((folder) => <option key={folder.id} value={folder.id}>{folder.name}</option>)}
+                        </select>
+                      </label>
                       <button className="delete-flow-button" type="button" aria-label={`Delete ${flow.title}`} onClick={() => removeFlow(flow.id)}>×</button>
                     </article>
                   )
@@ -729,11 +844,11 @@ function App() {
                   <span className="empty-connector" />
                   <span className="empty-node empty-node-teal" />
                 </div>
-                <h3>Your next big thing starts small.</h3>
-                <p>Make your first flow from scratch, or borrow a little inspiration from the examples.</p>
+                <h3>{selectedFolder ? `Nothing in ${selectedFolder.name} yet.` : 'Your next big thing starts small.'}</h3>
+                <p>{selectedFolder ? 'Create a flow here, or move an existing flow into this folder.' : 'Make your first flow from scratch, or borrow a little inspiration from the examples.'}</p>
                 <div className="empty-actions">
-                  <button className="primary-button" type="button" onClick={() => startFlow(createFlow())}>Create my first flow <span>↗</span></button>
-                  <button className="text-button" type="button" onClick={() => setPage('examples')}>Explore examples</button>
+                  <button className="primary-button" type="button" onClick={() => startFlow(createFlow())}>{selectedFolder ? 'Create a flow' : 'Create my first flow'} <span>↗</span></button>
+                  {!selectedFolder && <button className="text-button" type="button" onClick={() => setPage('examples')}>Explore examples</button>}
                 </div>
               </div>
             )}
