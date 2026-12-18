@@ -59,7 +59,7 @@ function downloadBlob(blob: Blob, filename: string) {
 }
 
 function exportFlowJson(flow: Taskflow) {
-  downloadBlob(new Blob([JSON.stringify(flow, null, 2)], { type: 'application/json' }), `${flow.title || 'taskflow'}.json`)
+  downloadBlob(new Blob([JSON.stringify(flow, null, 2)], { type: 'application/json' }), `${flow.title || 'taskflow'}.taskflow`)
 }
 
 function exportFlowPdf(flow: Taskflow) {
@@ -755,14 +755,14 @@ function App() {
                   ref={importInputRef}
                   className="sr-only"
                   type="file"
-                  accept="application/json,.json"
-                  aria-label="Choose a TaskFlow JSON file to import"
+                  accept="application/json,.json,.taskflow"
+                  aria-label="Choose a TaskFlow file to import"
                   onChange={(event) => {
                     const file = event.target.files?.[0]
                     if (file) void importFlow(file)
                   }}
                 />
-                <button className="small-link" type="button" onClick={() => importInputRef.current?.click()}>Import JSON</button>
+                <button className="small-link" type="button" onClick={() => importInputRef.current?.click()}>Import flow</button>
                 <button className="small-link" type="button" onClick={createFolder}>+ New folder</button>
                 <button className="small-link" type="button" onClick={() => setPage('examples')}>Need an idea? <span>Browse examples →</span></button>
               </div>
@@ -892,7 +892,7 @@ function App() {
             <div className="editor-toolbar">
               <button className="back-link" type="button" onClick={() => setPage('flows')}>← My flows</button>
               <div className="editor-export-actions" aria-label="Export flow">
-                <button type="button" onClick={() => exportFlowJson(activeFlow)}>Export JSON</button>
+                <button type="button" onClick={() => exportFlowJson(activeFlow)}>Export .taskflow</button>
                 <button type="button" onClick={() => exportFlowPdf(activeFlow)}>Export PDF</button>
                 <button type="button" onClick={() => void exportFlowImage(activeFlow, 'jpg').catch((error: unknown) => {
                   console.error('Unable to export TaskFlow image.', error)

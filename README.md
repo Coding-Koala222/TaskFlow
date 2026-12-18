@@ -28,7 +28,7 @@ TaskFlow is designed for personal and school planning, not workplace project man
 
 - Create, edit, open, and delete multiple flows.
 - Create folders, browse flows by folder, and move flows between folders.
-- Import and export flows as JSON files, and export a flow as a PDF, JPG, or PNG.
+- Import and export individual flows as `.taskflow` files (JSON), and export a flow as a PDF, JPG, or PNG.
 - Reorder chunks and steps with drag-and-drop handles.
 - Confirm before deleting a flow.
 - Open each saved flow at its own URL; refreshing and browser navigation preserve the selected flow.
@@ -90,7 +90,7 @@ There is not currently a separate automated unit-test suite.
 6. Edit the suggested titles, notes, optional spaces or locations, and time estimates to fit the task. Text fields grow as you type, and the highlighted time control can be changed for each timed step.
 7. Check off steps as they are completed. Add a Finish / End step when the chunk has a clear stopping point.
 8. Follow progress on the chunk tracker and the overall flow tracker. Update the plan whenever it needs to change.
-9. Use **Import JSON** on the flows page to add a previously exported flow. In the editor, use the export buttons to download JSON or an image; PDF export opens the browser print dialog, where you can save as PDF.
+9. Use **Import flow** on the flows page to add a previously exported `.taskflow` file. These files contain JSON and can also be opened or edited as JSON. In the editor, use **Export .taskflow** to save the current flow; PDF export opens the browser print dialog, where you can save as PDF.
 10. Drag the handle beside a chunk or step to reorder it. Finish / End steps remain at the end of their chunk.
 
 Open **How it works** in the top navigation for a short optional walkthrough. It can be skipped or closed at any time.
@@ -133,7 +133,7 @@ See [docs/PLAN.md](./docs/PLAN.md) for the fuller product scope, visual guidance
 ## Data and current limitations
 
 - Flows are saved only in the browser profile where they were created. They do not automatically follow a person to another browser or device.
-- Clearing the browser's site data can remove saved flows. Exported JSON files can be used as local backups; cloud backup is not implemented.
+- Clearing the browser's site data can remove saved flows. Exported `.taskflow` (JSON) files can be used as local backups; cloud backup is not implemented.
 - Example plans are bundled with the app and are starting points; using one creates a separate editable copy.
 - There are no user accounts, administrator tools, shared plans, or cloud database yet.
 - This is a prototype. Try it with real tasks and refine the planning experience before expanding into sync or collaboration.
