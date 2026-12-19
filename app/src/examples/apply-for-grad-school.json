@@ -49,58 +49,6 @@
           "done": true
         }
       ]
-    },
-    {
-      "id": "3219c9cd-fbfd-470e-a5d2-457108a00307",
-      "title": "New chunk 2",
-      "outcome": "",
-      "steps": [
-        {
-          "id": "b43c4bab-4db9-497f-930b-d735fa886611",
-          "type": "start",
-          "title": "Set up your space",
-          "details": "Gather what you need and clear a little room to begin.",
-          "minutes": 0,
-          "location": "",
-          "done": false
-        },
-        {
-          "id": "6e8acc62-f139-4e02-9beb-476356d82b9e",
-          "type": "focus",
-          "title": "Work on one small piece",
-          "details": "Choose one action you can finish in a short session.",
-          "minutes": 15,
-          "location": "",
-          "done": false
-        },
-        {
-          "id": "6b159af4-162e-4c11-a0f0-5e120e09f511",
-          "type": "break",
-          "title": "Take a short reset break",
-          "details": "Stretch, get some water, and rest your eyes.",
-          "minutes": 5,
-          "location": "",
-          "done": false
-        },
-        {
-          "id": "a3a1cf1d-7da2-401d-b474-00f4b6f7caaa",
-          "type": "focus",
-          "title": "Work on one small piece",
-          "details": "Choose one action you can finish in a short session.",
-          "minutes": 15,
-          "location": "",
-          "done": false
-        },
-        {
-          "id": "7ae769df-4d2c-495e-8f2a-ba59db85abb3",
-          "type": "finish",
-          "title": "Mark this chunk finished",
-          "details": "Check this off when the chunk is truly complete.",
-          "minutes": 0,
-          "location": "",
-          "done": false
-        }
-      ]
     }
   ]
 }
