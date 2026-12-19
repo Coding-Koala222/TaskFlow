@@ -1,28 +1,28 @@
 {
   "id": "example-plan-a-weekend",
   "title": "Make a weekend plan",
-  "goal": "Make room for a few important things and leave space to recharge.",
-  "description": "Make room for a few important things and leave space to recharge.",
+  "goal": "Get the must-dos handled without filling every free hour.",
+  "description": "Pick a few priorities, reset the space a little, and keep room to unwind.",
   "category": "personal",
   "icon": "sun",
-  "summary": "Balance a couple of plans with downtime and a fresh start.",
+  "summary": "Plan the essentials, make Monday easier, and leave some breathing room.",
   "blocks": [
     {
       "id": "weekend-pick",
-      "title": "Pick the important bits",
-      "outcome": "A short list of what would make the weekend feel good.",
+      "title": "See what's coming",
+      "outcome": "You know the plans and the few things that matter most.",
       "steps": [
-        { "id": "weekend-start", "type": "start", "title": "Open your calendar", "details": "Check for anything already planned.", "minutes": 3, "done": false },
-        { "id": "weekend-list", "type": "note", "title": "Write down three priorities", "details": "Keep it flexible—one small win is plenty.", "minutes": 5, "done": false }
+        { "id": "weekend-start", "type": "start", "title": "Check your calendar", "details": "Look at what is already happening and see what is left open.", "minutes": 3, "done": false },
+        { "id": "weekend-list", "type": "note", "title": "Choose three things", "details": "They can be errands, plans, chores, or time to rest.", "minutes": 5, "done": false }
       ]
     },
     {
       "id": "weekend-reset",
-      "title": "Make Monday easier",
-      "outcome": "Your bag and space are ready for the week ahead.",
+      "title": "Get ready for Monday",
+      "outcome": "The little things are sorted enough to start the week calmly.",
       "steps": [
-        { "id": "weekend-tidy", "type": "focus", "title": "Do a ten-minute reset", "details": "Choose one small area, then stop when the timer ends.", "minutes": 10, "done": false },
-        { "id": "weekend-end", "type": "finish", "title": "Pick a fun thing to look forward to", "details": "The plan should leave room for something just for you.", "minutes": 0, "done": false }
+        { "id": "weekend-tidy", "type": "focus", "title": "Tidy one spot", "details": "Set out bags or clear the desk—stop after ten minutes.", "minutes": 10, "done": false },
+        { "id": "weekend-end", "type": "finish", "title": "Plan one good thing", "details": "Pick something small to enjoy, even if the weekend gets busy.", "minutes": 0, "done": false }
       ]
     }
   ]
