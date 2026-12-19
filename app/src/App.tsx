@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type TextareaHTMLAttributes } from 'react'
 import { Analytics } from '@vercel/analytics/react'
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import {
   CATEGORY_LABELS,
   STEP_LABELS,
@@ -25,6 +26,7 @@ import {
 } from './domain/taskflow'
 import { flowExamples } from './examples'
 import './App.css'
+import Swal from 'sweetalert2'
 
 const STORAGE_KEY = 'taskflow-flows-v2'
 const TUTORIAL_SEEN_KEY = 'taskflow-tutorial-seen'
@@ -59,7 +61,46 @@ function downloadBlob(blob: Blob, filename: string) {
 }
 
 function exportFlowJson(flow: Taskflow) {
-  downloadBlob(new Blob([JSON.stringify(flow, null, 2)], { type: 'application/json' }), `${flow.title || 'taskflow'}.taskflow`)
+  downloadBlob(new Blob([JSON.stringify(flow, null, 2)], { type: 'application/json' }), `${sanitizeFileName(flow.title)}.taskflow`)
+}
+
+function copyTaskflowWithNewIds(flow: Taskflow): Taskflow {
+  return {
+    ...flow,
+    id: createId(),
+    blocks: flow.blocks.map((chunk) => ({
+      ...chunk,
+      id: createId(),
+      steps: chunk.steps.map((step) => ({ ...step, id: createId() })),
+    })),
+  }
+}
+
+function sanitizeFileName(value: string) {
+  return value
+    .replace(/[<>:"/\\|?*]/g, '-')
+    .split('')
+    .map((character) => character.charCodeAt(0) <= 31 ? '-' : character)
+    .join('')
+    .replace(/[. ]+$/g, '')
+    .trim() || 'taskflow'
+}
+
+function exportFolderZip(folder: FlowFolder, flows: Taskflow[]) {
+  const usedNames = new Set<string>()
+  const files = Object.fromEntries(flows.map((flow) => {
+    const baseName = sanitizeFileName(flow.title)
+    let fileName = `${baseName}.taskflow`
+    let suffix = 2
+    while (usedNames.has(fileName.toLowerCase())) {
+      fileName = `${baseName} (${suffix}).taskflow`
+      suffix += 1
+    }
+    usedNames.add(fileName.toLowerCase())
+    return [fileName, strToU8(JSON.stringify(flow, null, 2))]
+  }))
+  const archive = zipSync(files)
+  downloadBlob(new Blob([archive], { type: 'application/zip' }), `${sanitizeFileName(folder.name)}.zip`)
 }
 
 function exportFlowPdf(flow: Taskflow) {
@@ -470,6 +511,8 @@ function App() {
   const [draggingChunkId, setDraggingChunkId] = useState<string | null>(null)
   const [draggingStep, setDraggingStep] = useState<{ chunkId: string; stepId: string } | null>(null)
   const importInputRef = useRef<HTMLInputElement>(null)
+  const folderArchiveInputRef = useRef<HTMLInputElement>(null)
+  const folderImportInputRef = useRef<HTMLInputElement>(null)
   const currentUrlRef = useRef(window.location.href)
   const routeInitializedRef = useRef(false)
   const activeFlow = flows.find((flow) => flow.id === activeFlowId)
@@ -477,6 +520,9 @@ function App() {
   const visibleFlows = selectedFolderId
     ? flows.filter((flow) => flowFolders[flow.id] === selectedFolderId)
     : flows
+  const selectedFolderFlows = selectedFolderId
+    ? flows.filter((flow) => flowFolders[flow.id] === selectedFolderId)
+    : []
   const activeProgress = activeFlow ? getFlowProgress(activeFlow) : { completed: 0, total: 0, percent: 0 }
   const closeTutorial = useCallback(() => setTutorialStep(null), [])
 
@@ -643,15 +689,7 @@ function App() {
       const parsed: unknown = JSON.parse(await file.text())
       const normalized = normalizeTaskflow(parsed)
       if (!normalized) throw new Error('This file does not contain a valid TaskFlow flow.')
-      const imported: Taskflow = {
-        ...normalized,
-        id: createId(),
-        blocks: normalized.blocks.map((chunk) => ({
-          ...chunk,
-          id: createId(),
-          steps: chunk.steps.map((step) => ({ ...step, id: createId() })),
-        })),
-      }
+      const imported = copyTaskflowWithNewIds(normalized)
       const nextFlowFolders = selectedFolderId
         ? { ...flowFolders, [imported.id]: selectedFolderId }
         : flowFolders
@@ -660,9 +698,142 @@ function App() {
       setPage('editor')
     } catch (error) {
       console.error('Unable to import TaskFlow flow.', error)
-      window.alert(error instanceof Error ? error.message : 'Unable to import this flow.')
+      Swal.fire(error instanceof Error ? error.message : 'Unable to import this flow.')
     } finally {
       if (importInputRef.current) importInputRef.current.value = ''
+    }
+  }
+
+  const importTaskflowFiles = async (
+    files: Array<{ name: string; readText: () => Promise<string> }>,
+    sourceFolderName: string,
+  ) => {
+    const taskflowFiles = files.filter((file) => file.name.toLowerCase().endsWith('.taskflow'))
+    if (!taskflowFiles.length) {
+      Swal.fire('This folder does not contain any .taskflow files.')
+      return
+    }
+
+    try {
+      const importedFlows = await Promise.all(taskflowFiles.map(async (file): Promise<Taskflow> => {
+        const text = await file.readText()
+        let parsed: unknown
+        try {
+          parsed = JSON.parse(text)
+        } catch {
+          throw new Error(`"${file.name}" is not valid JSON.`)
+        }
+        const normalized = normalizeTaskflow(parsed)
+        if (!normalized) throw new Error(`"${file.name}" does not contain a valid TaskFlow flow.`)
+        return copyTaskflowWithNewIds(normalized)
+      }))
+      const folderName = sourceFolderName.trim() || 'Imported flows'
+
+      const { isConfirmed, isDenied } = await Swal.fire({
+        title: 'Where would you like to import these flows?',
+        showDenyButton: true,
+        showCancelButton: false,
+        confirmButtonText: 'New Folder',
+        denyButtonText: 'Add to Existing Folder',
+        confirmButtonColor: '#ba23f6',
+        denyButtonColor: '#2dbcf7',
+        didOpen: () => {
+          const denyButton = Swal.getDenyButton()
+          if (denyButton) denyButton.disabled = folders.length === 0
+        },
+      })
+      if (!isConfirmed && !isDenied) return
+
+      let nextFolders = folders
+      let destinationFolderId: string
+
+      if (isDenied) {
+        const { value: chosenFolderId, isConfirmed: folderChosen } = await Swal.fire({
+          title: 'Select folder to import into',
+          input: 'select',
+          inputOptions: Object.fromEntries(folders.map((folder) => [folder.id, folder.name])),
+          inputPlaceholder: 'Select a folder',
+          showCancelButton: true,
+          inputValidator: (value) => value ? undefined : 'Please select a folder.',
+        })
+        if (!folderChosen || !chosenFolderId) return
+        destinationFolderId = chosenFolderId
+      } else {
+        let uniqueName = folderName
+        let suffix = 2
+        while (folders.some((folder) => folder.name.toLocaleLowerCase() === uniqueName.toLocaleLowerCase())) {
+          uniqueName = `${folderName} (${suffix})`
+          suffix += 1
+        }
+        const newFolder = { id: createId(), name: uniqueName }
+        nextFolders = [...folders, newFolder]
+        destinationFolderId = newFolder.id
+      }
+
+      const nextFlowFolders = { ...flowFolders }
+      importedFlows.forEach((flow) => {
+        nextFlowFolders[flow.id] = destinationFolderId
+      })
+      saveLibrary([...flows, ...importedFlows], nextFolders, nextFlowFolders)
+      setSelectedFolderId(destinationFolderId)
+      setPage('flows')
+    } catch (error) {
+      console.error('Unable to import TaskFlow folder.', error)
+      Swal.fire(error instanceof Error ? error.message : 'Unable to import this folder.')
+    }
+  }
+
+  const importTaskflowArchive = async (file: File) => {
+    try {
+      const entries = unzipSync(new Uint8Array(await file.arrayBuffer()))
+      const taskflowFiles = Object.entries(entries)
+        .filter(([name]) => name.toLowerCase().endsWith('.taskflow'))
+        .map(([name, content]) => ({
+          name: name.split('/').pop() || name,
+          readText: async () => strFromU8(content),
+        }))
+      await importTaskflowFiles(taskflowFiles, file.name.replace(/\.zip$/i, ''))
+    } catch (error) {
+      console.error('Unable to read TaskFlow folder archive.', error)
+      Swal.fire(error instanceof Error ? error.message : 'Unable to read this ZIP file.')
+    } finally {
+      if (folderArchiveInputRef.current) folderArchiveInputRef.current.value = ''
+    }
+  }
+
+  const chooseFolderImportSource = () => {
+    Swal.fire({
+      title: " What type of folder is it?",
+      text: "Choose the type of folder you want to import.",
+      showDenyButton: true,
+      showCancelButton: false,
+      confirmButtonText: ".zip",
+      denyButtonText: `Regular Folder`,
+      confirmButtonColor: '#ba23f6', // Custom confirm color
+      denyButtonColor: '#2dbcf7',    // Custom deny color
+    }).then((result) => {
+      /* Read more about isConfirmed, isDenied below */
+      if (result.isConfirmed) folderArchiveInputRef.current?.click()
+      else if (result.isDenied) folderImportInputRef.current?.click()
+    });
+    
+    // const importZip = window.confirm('Choose OK to import a ZIP file. Choose Cancel to select a regular folder.')
+    // if (importZip) folderArchiveInputRef.current?.click()
+    // else folderImportInputRef.current?.click()
+  }
+
+  const importTaskflowDirectory = async (files: FileList) => {
+    const directoryFiles = Array.from(files)
+    const sourceFolderName = directoryFiles
+      .find((file) => file.webkitRelativePath)
+      ?.webkitRelativePath.split('/')[0] ?? 'Imported flows'
+    try {
+      await importTaskflowFiles(
+        directoryFiles.map((file) => ({ name: file.name, readText: () => file.text() })),
+        sourceFolderName,
+      )
+    } finally {
+      if (folderImportInputRef.current) folderImportInputRef.current.value = ''
     }
   }
 
@@ -756,15 +927,62 @@ function App() {
                   className="sr-only"
                   type="file"
                   accept="application/json,.json,.taskflow"
-                  aria-label="Choose a TaskFlow file to import"
+                  aria-label="Choose a TaskFlow flow file to import"
                   onChange={(event) => {
                     const file = event.target.files?.[0]
                     if (file) void importFlow(file)
                   }}
                 />
-                <button className="small-link" type="button" onClick={() => importInputRef.current?.click()}>Import flow</button>
-                <button className="small-link" type="button" onClick={createFolder}>+ New folder</button>
-                <button className="small-link" type="button" onClick={() => setPage('examples')}>Need an idea? <span>Browse examples →</span></button>
+                <input
+                  ref={folderArchiveInputRef}
+                  className="sr-only"
+                  type="file"
+                  accept="application/zip,.zip"
+                  aria-label="Choose a ZIP archive containing TaskFlow flows"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0]
+                    if (file) void importTaskflowArchive(file)
+                  }}
+                />
+                <input
+                  ref={folderImportInputRef}
+                  className="sr-only"
+                  type="file"
+                  multiple
+                  webkitdirectory = ""
+                  aria-label="Choose a folder containing TaskFlow files to import"
+                  onChange={(event) => {
+                    const files = event.target.files
+                    if (!files) return
+                    const correctly_formatted = Array.from(files).every((file) => file.name.toLowerCase().endsWith('.taskflow'))
+                    if (!correctly_formatted) {
+                      window.alert('Please select only .taskflow files.')
+                      return
+                    }
+                    if (correctly_formatted) void importTaskflowDirectory(files)
+                  }}
+                />
+                <button className="small-link flow-home-action-button" type="button" onClick={() => importInputRef.current?.click()}>Import flow</button>
+                <button className="small-link flow-home-action-button" type="button" onClick={chooseFolderImportSource}>Import folder</button>
+                <button className="small-link flow-home-action-button flow-home-new-folder" type="button" onClick={createFolder}>+ New folder</button>
+                {selectedFolder && (
+                  <button
+                    className="small-link flow-home-action-button flow-home-export-folder"
+                    type="button"
+                    disabled={!selectedFolderFlows.length}
+                    onClick={() => {
+                      try {
+                        exportFolderZip(selectedFolder, selectedFolderFlows)
+                      } catch (error) {
+                        console.error('Unable to export TaskFlow folder.', error)
+                        window.alert(error instanceof Error ? error.message : 'Unable to export this folder.')
+                      }
+                    }}
+                  >
+                    Export folder ZIP
+                  </button>
+                )}
+                <button className="small-link flow-home-action-button flow-home-browse" type="button" onClick={() => setPage('examples')}>Browse examples →</button>
               </div>
             </div>
 

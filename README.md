@@ -29,6 +29,7 @@ TaskFlow is designed for personal and school planning, not workplace project man
 - Create, edit, open, and delete multiple flows.
 - Create folders, browse flows by folder, and move flows between folders.
 - Import and export individual flows as `.taskflow` files (JSON), and export a flow as a PDF, JPG, or PNG.
+- Export a TaskFlow folder as a ZIP of `.taskflow` files; import ZIP archives or regular folders containing `.taskflow` files.
 - Reorder chunks and steps with drag-and-drop handles.
 - Confirm before deleting a flow.
 - Open each saved flow at its own URL; refreshing and browser navigation preserve the selected flow.
@@ -69,14 +70,13 @@ Vite prints a local address in the terminal. Open that address in a browser to u
 Open a terminal at the project folder and run:
 
 ```powershell
-cd app
-npm run build
-npm run lint
+cd app; npm run build
+cd app; npm run lint
 ```
 
-- `npm run build` runs the TypeScript project build and creates the production site in `app/dist/`.
-- `npm run lint` checks the source with Oxlint.
-- `npm run preview` serves the production build locally after you have run `npm run build`.
+- `cd app; npm run build` runs the TypeScript project build and creates the production site in `app/dist/`.
+- `cd app; npm run lint` checks the source with Oxlint.
+- `cd app; npm run preview` serves the production build locally after you have run `cd app; npm run build`.
 
 There is not currently a separate automated unit-test suite.
 
@@ -90,7 +90,7 @@ There is not currently a separate automated unit-test suite.
 6. Edit the suggested titles, notes, optional spaces or locations, and time estimates to fit the task. Text fields grow as you type, and the highlighted time control can be changed for each timed step.
 7. Check off steps as they are completed. Add a Finish / End step when the chunk has a clear stopping point.
 8. Follow progress on the chunk tracker and the overall flow tracker. Update the plan whenever it needs to change.
-9. Use **Import flow** on the flows page to add a previously exported `.taskflow` file. These files contain JSON and can also be opened or edited as JSON. In the editor, use **Export .taskflow** to save the current flow; PDF export opens the browser print dialog, where you can save as PDF.
+9. Use **Import flow** on the flows page to add a `.json` or `.taskflow` file. Use **Import folder** to choose between importing a ZIP archive or selecting a regular folder containing `.taskflow` files. For folder imports, choose whether to create a new TaskFlow folder or add the flows to the currently selected folder. Select a TaskFlow folder and choose **Export folder ZIP** to download its flows together. Individual `.taskflow` files contain JSON and can also be opened or edited as JSON. In the editor, use **Export .taskflow** to save the current flow; PDF export opens the browser print dialog, where you can save as PDF.
 10. Drag the handle beside a chunk or step to reorder it. Finish / End steps remain at the end of their chunk.
 
 Open **How it works** in the top navigation for a short optional walkthrough. It can be skipped or closed at any time.
@@ -133,7 +133,7 @@ See [docs/PLAN.md](./docs/PLAN.md) for the fuller product scope, visual guidance
 ## Data and current limitations
 
 - Flows are saved only in the browser profile where they were created. They do not automatically follow a person to another browser or device.
-- Clearing the browser's site data can remove saved flows. Exported `.taskflow` (JSON) files can be used as local backups; cloud backup is not implemented.
+- Clearing the browser's site data can remove saved flows. Exported `.taskflow` (JSON) files and folder ZIP archives can be used as local backups; cloud backup is not implemented.
 - Example plans are bundled with the app and are starting points; using one creates a separate editable copy.
 - There are no user accounts, administrator tools, shared plans, or cloud database yet.
 - This is a prototype. Try it with real tasks and refine the planning experience before expanding into sync or collaboration.
